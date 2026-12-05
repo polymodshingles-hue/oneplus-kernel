@@ -1,0 +1,59 @@
+name: build-kernel
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git make bc bison flex libssl-dev libelf-dev cpio python3 device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi kmod zstd
+      - name: Source
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules -b nethunter-lineage-23.2 https://github.com/V0lk3n/nethunter_kernel_oneplus_sm8150 k
+          cd k && git log -1 --format="source commit %H %cd" | tee ../SOURCE_COMMIT.txt
+      - name: Toolchain (Google clang r563880c)
+        run: |
+          mkdir -p clang
+          wget -q -O clang.tgz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/f8439f0628d799092dd07df440a6334cab28939c/clang-r563880c.tar.gz"
+          tar -xzf clang.tgz -C clang
+          echo "$PWD/clang/bin" >> $GITHUB_PATH
+      - name: Configure
+        working-directory: k
+        run: |
+          clang --version | head -1
+          mkdir -p out
+          cp nethunter/nethunter_defconfig out/.config
+          scripts/config --file out/.config -e INITRAMFS_IGNORE_SKIP_FLAG -e PROC_CMDLINE_APPEND_ANDROID_FORCE_NORMAL_BOOT -e RD_LZ4 -e EROFS_FS -e EROFS_FS_XATTR -e EROFS_FS_POSIX_ACL -e EROFS_FS_SECURITY -e EROFS_FS_ZIP -e QCA_CLD_WLAN
+          make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CROSS_COMPILE_32=arm-linux-gnueabi- olddefconfig
+          for o in INITRAMFS_IGNORE_SKIP_FLAG PROC_CMDLINE_APPEND_ANDROID_FORCE_NORMAL_BOOT RD_LZ4 EROFS_FS QCA_CLD_WLAN; do grep -q "^CONFIG_$o=y" out/.config || { echo "missing CONFIG_$o"; exit 1; }; done
+      - name: Build
+        working-directory: k
+        run: |
+          make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CROSS_COMPILE_32=arm-linux-gnueabi- KCFLAGS=-Wno-error -j$(nproc) Image modules
+          mkdir -p ../dist
+          cp out/arch/arm64/boot/Image out/.config ../dist/
+          make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH=../dist/mods INSTALL_MOD_STRIP=1 modules_install
+          tar -C ../dist -czf ../dist/modules.tar.gz mods
+          strings out/arch/arm64/boot/Image | grep -m1 "Linux version" | tee ../dist/VERSION.txt
+          cp ../SOURCE_COMMIT.txt ../dist/
+          cd ../dist && sha256sum Image modules.tar.gz > SHA256SUMS
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Kernel build ${{ github.run_number }}
+          files: |
+            dist/Image
+            dist/.config
+            dist/modules.tar.gz
+            dist/VERSION.txt
+            dist/SOURCE_COMMIT.txt
+            dist/SHA256SUMS
