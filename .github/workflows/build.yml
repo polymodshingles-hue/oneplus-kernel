@@ -41,7 +41,7 @@ jobs:
           make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- CROSS_COMPILE_32=arm-linux-gnueabi- KCFLAGS=-Wno-error -j$(nproc) Image modules
           mkdir -p ../dist
           cp out/arch/arm64/boot/Image out/.config ../dist/
-          make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH=../dist/mods INSTALL_MOD_STRIP=1 modules_install
+          make ARCH=arm64 O=out LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH=$GITHUB_WORKSPACE/dist/mods INSTALL_MOD_STRIP=1 modules_install
           tar -C ../dist -czf ../dist/modules.tar.gz mods
           strings out/arch/arm64/boot/Image | grep -m1 "Linux version" | tee ../dist/VERSION.txt
           cp ../SOURCE_COMMIT.txt ../dist/
