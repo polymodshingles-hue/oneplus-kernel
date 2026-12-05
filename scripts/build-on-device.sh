@@ -17,7 +17,7 @@ fi
 cd k
 git log -1 --format="source commit %H %cd"
 # qcacld-3.0 flattens headers into inc/ via symlinks; the frame-injection headers are missing there
-for f in drivers/staging/qcacld-3.0/core/hdd/inc/wlan_hdd_frame_inject*.h drivers/staging/qcacld-3.0/core/wma/inc/wma_frame_inject.h; do ln -sf "../${f#drivers/staging/qcacld-3.0/}" "drivers/staging/qcacld-3.0/inc/$(basename $f)"; done
+(cd drivers/staging/qcacld-3.0 && find core -name "*.h" | while read f; do [ -e "inc/$(basename $f)" ] || ln -s "../$f" "inc/$(basename $f)"; done)
 mkdir -p out
 cp nethunter/nethunter_defconfig out/.config
 # Options current LineageOS 23.2 boot images need (missing from the June prebuilt)
