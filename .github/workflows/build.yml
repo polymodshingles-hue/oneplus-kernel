@@ -29,6 +29,7 @@ jobs:
         working-directory: k
         run: |
           clang --version | head -1
+          for f in drivers/staging/qcacld-3.0/core/hdd/inc/wlan_hdd_frame_inject*.h drivers/staging/qcacld-3.0/core/wma/inc/wma_frame_inject.h; do ln -sf "../${f#drivers/staging/qcacld-3.0/}" "drivers/staging/qcacld-3.0/inc/$(basename $f)"; done
           mkdir -p out
           cp nethunter/nethunter_defconfig out/.config
           scripts/config --file out/.config -e INITRAMFS_IGNORE_SKIP_FLAG -e PROC_CMDLINE_APPEND_ANDROID_FORCE_NORMAL_BOOT -e RD_LZ4 -e EROFS_FS -e EROFS_FS_XATTR -e EROFS_FS_POSIX_ACL -e EROFS_FS_SECURITY -e EROFS_FS_ZIP -e QCA_CLD_WLAN
